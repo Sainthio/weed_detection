@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models.image import Image
+from app.models.field import Field
 from app.models.user import User
 from app.schemas.image import ImageInfo
 from app.core.deps import get_current_user
@@ -17,6 +18,15 @@ from app.utils.response import success, success_list, error
 router = APIRouter(prefix="/images", tags=["图像管理"])
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+
+
+def _image_to_dict(image: Image, db: Session) -> dict:
+    """将 Image ORM 对象转为带 field_name 的字典"""
+    data = ImageInfo.model_validate(image).model_dump()
+    if image.field_id:
+        field = db.query(Field).filter(Field.id == image.field_id).first()
+        data["field_name"] = field.name if field else None
+    return data
 
 
 @router.post("/upload")
@@ -51,7 +61,7 @@ def upload_image(
     db.commit()
     db.refresh(image)
 
-    return success(data=ImageInfo.model_validate(image).model_dump(), message="上传成功")
+    return success(data=_image_to_dict(image, db), message="上传成功")
 
 
 @router.get("")
@@ -74,7 +84,7 @@ def list_images(
     items = query.order_by(Image.upload_time.desc()).offset((page - 1) * page_size).limit(page_size).all()
 
     return success_list(
-        items=[ImageInfo.model_validate(i).model_dump() for i in items],
+        items=[_image_to_dict(i, db) for i in items],
         total=total,
         page=page,
         page_size=page_size,

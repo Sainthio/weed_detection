@@ -10,6 +10,7 @@ class ImageInfo(BaseModel):
     id: int
     user_id: int
     field_id: Optional[int] = None
+    field_name: Optional[str] = None
     original_url: str
     result_url: Optional[str] = None
     upload_time: datetime

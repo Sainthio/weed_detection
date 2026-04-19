@@ -3,27 +3,33 @@
     <!-- 操作栏 -->
     <el-card shadow="never" class="toolbar">
       <el-row :gutter="12" align="middle">
-        <el-col :span="6">
-          <el-upload
-            :show-file-list="false"
-            :before-upload="beforeUpload"
-            :http-request="handleUpload"
-            accept=".jpg,.jpeg,.png,.bmp,.webp"
-            multiple
-          >
-            <el-button type="primary" icon="Upload">上传图片</el-button>
-          </el-upload>
-        </el-col>
-        <el-col :span="6">
-          <el-select v-model="uploadFieldId" placeholder="关联地块（可选）" clearable style="width: 100%">
-            <el-option v-for="f in fields" :key="f.id" :label="f.name" :value="f.id" />
-          </el-select>
+        <el-col :span="12">
+          <el-space>
+            <el-select v-model="uploadFieldId" placeholder="请先选择地块" clearable style="width: 200px">
+              <el-option v-for="f in fields" :key="f.id" :label="f.name" :value="f.id" />
+            </el-select>
+            <el-upload
+              :show-file-list="false"
+              :before-upload="beforeUpload"
+              :http-request="handleUpload"
+              accept=".jpg,.jpeg,.png,.bmp,.webp"
+              multiple
+            >
+              <el-button type="primary" icon="Upload">上传图片</el-button>
+            </el-upload>
+            <el-text v-if="uploadFieldId" type="success" size="small">
+              → 上传到：{{ fields.find(f => f.id === uploadFieldId)?.name }}
+            </el-text>
+            <el-text v-else type="info" size="small">
+              请先选择要关联的地块
+            </el-text>
+          </el-space>
         </el-col>
         <el-col :span="12" style="text-align: right">
-          <el-select v-model="filterField" placeholder="筛选地块" clearable style="width: 140px; margin-right: 8px" @change="loadImages">
+          <el-select v-model="filterField" placeholder="筛选地块" clearable style="width: 160px; margin-right: 8px" @change="handleFilterChange">
             <el-option v-for="f in fields" :key="f.id" :label="f.name" :value="f.id" />
           </el-select>
-          <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width: 140px" @change="loadImages">
+          <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width: 140px" @change="handleFilterChange">
             <el-option label="待检测" value="pending" />
             <el-option label="已检测" value="done" />
             <el-option label="失败" value="failed" />
@@ -44,6 +50,12 @@
               style="width: 80px; height: 60px"
               fit="cover"
             />
+          </template>
+        </el-table-column>
+        <el-table-column label="关联地块" width="140">
+          <template #default="{ row }">
+            <el-tag v-if="row.field_name" type="success" size="small">{{ row.field_name }}</el-tag>
+            <el-text v-else type="info" size="small">未关联</el-text>
           </template>
         </el-table-column>
         <el-table-column label="状态" width="100">
@@ -127,14 +139,20 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = 20
 const filterStatus = ref('')
-const filterField = ref('')
-const uploadFieldId = ref('')
+const filterField = ref(null)
+const uploadFieldId = ref(null)
 
 function statusType(s) {
   return { pending: 'info', done: 'success', failed: 'danger' }[s] || 'info'
 }
 function statusText(s) {
   return { pending: '待检测', done: '已检测', failed: '失败' }[s] || s
+}
+
+// 筛选变化时重置到第一页
+function handleFilterChange() {
+  page.value = 1
+  loadImages()
 }
 
 async function loadImages() {
@@ -159,6 +177,11 @@ async function loadFields() {
 }
 
 function beforeUpload(file) {
+  // 检查是否选择了地块
+  if (!uploadFieldId.value) {
+    ElMessage.warning('请先选择要关联的地块再上传图片')
+    return false
+  }
   const isImage = /\.(jpe?g|png|bmp|webp)$/i.test(file.name)
   if (!isImage) {
     ElMessage.error('只能上传 jpg/png/bmp/webp 格式')
@@ -173,8 +196,8 @@ function beforeUpload(file) {
 
 async function handleUpload({ file }) {
   try {
-    await uploadImage(file, uploadFieldId.value || undefined)
-    ElMessage.success('上传成功')
+    await uploadImage(file, uploadFieldId.value)
+    ElMessage.success('上传成功，已关联到：' + fields.value.find(f => f.id === uploadFieldId.value)?.name)
     loadImages()
   } catch {
     // 拦截器已处理
