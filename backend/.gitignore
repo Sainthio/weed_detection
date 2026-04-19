@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# 环境
+.env
+venv/
+env/
+.venv/
+
+# 上传和结果文件（不提交图片）
+uploads/*
+results/*
+!uploads/.gitkeep
+!results/.gitkeep
+
+# 模型权重（文件太大）
+weights/*.pt
+weights/*.onnx
+!weights/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# 系统
+.DS_Store
+Thumbs.db
